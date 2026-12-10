@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- Page du build web et écran de chargement (export_presets.cfg, html/custom_html_shell).
-     Le fond est la première image de l'écran titre (splash.png, dessinée par tools/render_splash.gd) ;
-     le cadre de bois et la police en blocs sont ceux du jeu, copiés par tools/build_web.sh. -->
+     Le fond est la première image de l'écran titre (splash.jpg, dessinée par tools/render_splash.gd) ;
+     le cadre de bois et la police en blocs sont ceux du jeu. tools/build_web.sh copie le tout. -->
 <html lang="fr">
 	<head>
 		<meta charset="utf-8">
@@ -34,7 +34,7 @@ body {
 	--u: min(1vw, 1.7778vh);
 	position: fixed;
 	inset: 0;
-	background-color: #2a2140;
+	background-color: black;
 	transition: opacity 0.35s;
 }
 
@@ -50,7 +50,7 @@ body {
 	object-fit: contain;
 }
 
-/* Là où « Cliquer pour commencer » s'affichera ensuite. */
+/* Là où la plaque « Cliquer pour commencer » s'affichera ensuite (title_screen.gd, PRESS_AREA). */
 #status-progress {
 	position: absolute;
 	left: 50%;
@@ -148,7 +148,7 @@ body {
 		</noscript>
 
 		<div id="status">
-			<img id="status-splash" src="index.png" alt="Dédale de Dés">
+			<img id="status-splash" src="splash.jpg" alt="Dédale de Dés">
 			<div id="status-progress" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100">
 				<svg id="die" viewBox="0 0 10 10" shape-rendering="crispEdges">
 					<path fill="#7d1a1f" d="M0 0h10v10H0z"/>
@@ -164,7 +164,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":21944508,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":22699444,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
