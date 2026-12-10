@@ -1,5 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<!-- Page du build web et écran de chargement (export_presets.cfg, html/custom_html_shell).
+     Le fond est la première image de l'écran titre (splash.png, dessinée par tools/render_splash.gd) ;
+     le cadre de bois et la police en blocs sont ceux du jeu, copiés par tools/build_web.sh. -->
+<html lang="fr">
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
@@ -12,7 +15,7 @@ html, body, #canvas {
 }
 
 body {
-	color: white;
+	color: #f5f2ea;
 	background-color: black;
 	overflow: hidden;
 	touch-action: none;
@@ -26,68 +29,109 @@ body {
 	outline: none;
 }
 
-#status, #status-splash, #status-progress {
-	position: absolute;
-	left: 0;
-	right: 0;
-}
-
-#status, #status-splash {
-	top: 0;
-	bottom: 0;
-}
-
+/* --u : un centième de la largeur d'une image 16:9 qui tient dans la fenêtre. */
 #status {
-	background-color: #242424;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	visibility: hidden;
+	--u: min(1vw, 1.7778vh);
+	position: fixed;
+	inset: 0;
+	background-color: #2a2140;
+	transition: opacity 0.35s;
+}
+
+#status.gone {
+	opacity: 0;
+	pointer-events: none;
 }
 
 #status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
-}
-
-#status-splash.show-image--false {
-	display: none;
-}
-
-#status-splash.fullsize--true {
-	height: 100%;
+	position: absolute;
 	width: 100%;
+	height: 100%;
 	object-fit: contain;
 }
 
-#status-splash.use-filter--false {
+/* Là où « Cliquer pour commencer » s'affichera ensuite. */
+#status-progress {
+	position: absolute;
+	left: 50%;
+	top: calc(50% + 10.5 * var(--u));
+	width: calc(37.5 * var(--u));
+	margin-left: calc(-18.75 * var(--u));
+}
+
+#bar {
+	position: relative;
+	box-sizing: border-box;
+	height: calc(4.6 * var(--u));
+	background-color: #4a2c18;
+	border: calc(1.7 * var(--u)) solid #7c4f29;
+	border-image: url("panel_wood.png") 48 fill stretch;
 	image-rendering: pixelated;
 }
 
-#status-progress, #status-notice {
-	display: none;
+#trough {
+	position: absolute;
+	inset: calc(-0.6 * var(--u));
+	background-color: #140c08;
+	border: calc(0.2 * var(--u)) solid #130904;
+	overflow: hidden;
 }
 
-#status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
+/* L'or monte par blocs, comme les voxels. */
+#fill {
+	width: 100%;
+	height: 100%;
+	background:
+		repeating-linear-gradient(90deg, transparent 0 calc(1.2 * var(--u)), #7a4c10 calc(1.2 * var(--u)) calc(1.4 * var(--u))),
+		linear-gradient(#fff0b0 0 18%, #f5c542 18% 68%, #b67a1e 68%);
+	clip-path: inset(0 100% 0 0);
+}
+
+#die {
+	position: absolute;
+	left: 0;
+	top: calc(-2.5 * var(--u));
+	width: calc(2.5 * var(--u));
+	height: calc(2.5 * var(--u));
+}
+
+#caption {
+	display: flex;
+	justify-content: center;
+	height: calc(112 * var(--s));
+	margin-top: calc(-0.1 * var(--u));
+	--s: calc(0.025 * var(--u));
+	font: bold calc(1.6 * var(--u)) sans-serif;
+}
+
+#caption i {
+	width: calc(var(--a) * var(--s));
+}
+
+#caption b {
+	display: block;
+	width: calc(84 * var(--s));
+	height: calc(112 * var(--s));
+	margin-left: calc(var(--x) * var(--s));
+	background: url("dedale_blocs.png") calc(var(--l) * var(--s)) calc(var(--t) * var(--s)) / calc(var(--w) * var(--s)) auto;
 }
 
 #status-notice {
-	background-color: #5b3943;
-	border-radius: 0.5rem;
-	border: 1px solid #9b3943;
-	color: #e0e0e0;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	line-height: 1.3;
-	margin: 0 2rem;
-	overflow: hidden;
-	padding: 1rem;
+	display: none;
+	position: absolute;
+	left: 50%;
+	top: 66%;
+	transform: translate(-50%, -50%);
+	box-sizing: border-box;
+	width: min(40rem, 90vw);
+	padding: 1.2rem 1.6rem;
+	background-color: #ebd8a9;
+	border: 6px solid #7c4f29;
+	outline: 3px solid #130904;
+	color: #3a2110;
+	font: 1rem/1.4 sans-serif;
 	text-align: center;
-	z-index: 1;
+	white-space: pre-line;
 }
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
@@ -96,123 +140,129 @@ body {
 	</head>
 	<body>
 		<canvas id="canvas">
-			Your browser does not support the canvas tag.
+			Ton navigateur ne peut pas afficher le jeu.
 		</canvas>
 
 		<noscript>
-			Your browser does not support JavaScript.
+			Le jeu a besoin de JavaScript.
 		</noscript>
 
 		<div id="status">
-			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
-			<progress id="status-progress"></progress>
+			<img id="status-splash" src="index.png" alt="Dédale de Dés">
+			<div id="status-progress" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100">
+				<svg id="die" viewBox="0 0 10 10" shape-rendering="crispEdges">
+					<path fill="#7d1a1f" d="M0 0h10v10H0z"/>
+					<path fill="#a92b30" d="M0 0h9v1H1v8H0z"/>
+					<path fill="#e0393f" d="M1 1h8v8H1z"/>
+					<path fill="#fbeee6" d="M2 2h2v2H2zM6 2h2v2H6zM4 4h2v2H4zM2 6h2v2H2zM6 6h2v2H6z"/>
+				</svg>
+				<div id="bar"><div id="trough"><div id="fill"></div></div></div>
+				<div id="caption" aria-hidden="true"></div>
+			</div>
 			<div id="status-notice"></div>
 		</div>
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":20303024,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":20456660,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
-	const statusOverlay = document.getElementById('status');
-	const statusProgress = document.getElementById('status-progress');
-	const statusNotice = document.getElementById('status-notice');
+	const status = document.getElementById('status');
+	const progress = document.getElementById('status-progress');
+	const notice = document.getElementById('status-notice');
+	const fill = document.getElementById('fill');
+	const die = document.getElementById('die');
+	const caption = document.getElementById('caption');
+	const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-	let initializing = true;
-	let statusMode = '';
+	let target = 0; // part téléchargée, de 0 à 1
+	let shown = 0; // part affichée, qui la rattrape en douceur
+	let done = false;
+	let glyphs = null;
+	let text = '';
 
-	function setStatusMode(mode) {
-		if (statusMode === mode || !initializing) {
-			return;
-		}
-		if (mode === 'hidden') {
-			statusOverlay.remove();
-			initializing = false;
-			return;
-		}
-		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
-		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
-		statusMode = mode;
-	}
-
-	function setStatusNotice(text) {
-		while (statusNotice.lastChild) {
-			statusNotice.removeChild(statusNotice.lastChild);
-		}
-		const lines = text.split('\n');
-		lines.forEach((line) => {
-			statusNotice.appendChild(document.createTextNode(line));
-			statusNotice.appendChild(document.createElement('br'));
+	// --- la police en blocs du jeu (fichier .fnt de BMFont)
+	fetch('dedale_blocs.fnt').then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then((fnt) => {
+		const num = (line, key) => Number(new RegExp(` ${key}=(-?\\d+)`).exec(line)[1]);
+		const lines = fnt.split('\n');
+		const found = { width: num(lines.find((l) => l.startsWith('common')), 'scaleW') };
+		lines.filter((l) => l.startsWith('char ')).forEach((l) => {
+			found[String.fromCodePoint(num(l, 'id'))] = l;
 		});
+		found.style = (c) => `--l:${-num(found[c], 'x')};--t:${-num(found[c], 'y')};--x:${num(found[c], 'xoffset')};--w:${found.width}`;
+		found.advance = (c) => (found[c] ? num(found[c], 'xadvance') : 30);
+		glyphs = found;
+		text = '';
+	}).catch(() => {});
+
+	function write(words) {
+		if (words === text) {
+			return;
+		}
+		text = words;
+		if (!glyphs) {
+			caption.textContent = words;
+			return;
+		}
+		caption.innerHTML = [...words].map((c) => `<i style="--a:${glyphs.advance(c)}">${glyphs[c] ? `<b style="${glyphs.style(c)}"></b>` : ''}</i>`).join('');
 	}
 
-	function displayFailureNotice(err) {
+	// --- la barre d'or, et le dé qui roule dessus : 14 quarts de tour d'un bout à l'autre
+	function draw() {
+		const percent = Math.floor(shown * 100);
+		progress.setAttribute('aria-valuenow', percent);
+		fill.style.clipPath = `inset(0 ${100 - shown * 100}% 0 0)`;
+		const turns = Math.min(shown * 14, 13.9999);
+		const angle = (turns % 1) * Math.PI / 2;
+		const x = Math.floor(turns) + 0.5 - Math.SQRT1_2 * Math.cos(Math.PI / 4 + angle);
+		const y = 0.5 - Math.SQRT1_2 * Math.sin(Math.PI / 4 + angle);
+		die.style.transform = calm ? `translateX(${shown * 1400}%)` : `translate(${x * 100}%, ${y * 100}%) rotate(${turns * 90}deg)`;
+		write(target < 1 ? `CHARGEMENT ${percent} %` : 'ON LANCE LES DÉS...');
+	}
+
+	function tick() {
+		if (done) {
+			return;
+		}
+		// Arrivé au bout, sans attendre : le démarrage du jeu bloque la page.
+		shown = target >= 1 || target - shown < 0.001 ? target : shown + (target - shown) * 0.15;
+		draw();
+		requestAnimationFrame(tick);
+	}
+
+	function fail(err) {
 		console.error(err);
-		if (err instanceof Error) {
-			setStatusNotice(err.message);
-		} else if (typeof err === 'string') {
-			setStatusNotice(err);
-		} else {
-			setStatusNotice('An unknown error occurred.');
-		}
-		setStatusMode('notice');
-		initializing = false;
+		done = true;
+		progress.style.display = 'none';
+		notice.textContent = `Le jeu n'a pas pu démarrer. Recharge la page pour réessayer.\n\n${err instanceof Error ? err.message : err}`;
+		notice.style.display = 'block';
 	}
 
-	const missing = Engine.getMissingFeatures({
-		threads: GODOT_THREADS_ENABLED,
-	});
-
+	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
 	if (missing.length !== 0) {
-		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			let serviceWorkerRegistrationPromise;
-			try {
-				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
-			} catch (err) {
-				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
-			}
-			// There's a chance that installing the service worker would fix the issue
-			Promise.race([
-				serviceWorkerRegistrationPromise.then((registration) => {
-					if (registration != null) {
-						return Promise.reject(new Error('Service worker already exists.'));
-					}
-					return registration;
-				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
-				new Promise((resolve) => {
-					setTimeout(() => resolve(), 2000);
-				}),
-			]).then(() => {
-				// Reload if there was no error.
-				window.location.reload();
-			}).catch((err) => {
-				console.error('Error while registering service worker:', err);
-			});
-		} else {
-			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
-		}
-	} else {
-		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
-		}).then(() => {
-			setStatusMode('hidden');
-		}, displayFailureNotice);
+		fail(`Il manque à ton navigateur :\n${missing.join('\n')}`);
+		return;
 	}
+	tick();
+	engine.startGame({
+		onProgress: (current, total) => {
+			target = total > 0 ? Math.min(current / total, 1) : 0;
+		},
+	}).then(() => {
+		done = true;
+		// Quelques images plus tard, l'écran titre est affiché dessous : on s'efface.
+		let frames = 6;
+		requestAnimationFrame(function wait() {
+			if (frames-- > 0) {
+				requestAnimationFrame(wait);
+				return;
+			}
+			status.classList.add('gone');
+			setTimeout(() => status.remove(), 400);
+		});
+	}, fail);
 }());
 		</script>
 	</body>
