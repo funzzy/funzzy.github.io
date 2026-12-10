@@ -134,6 +134,59 @@ body {
 	white-space: pre-line;
 }
 		</style>
+		<script>
+// Le son sur iPhone et iPad. En mode silencieux (la cloche barrée du centre de contrôle), ils coupent
+// le son des pages web, mais pas celui des vidéos : on se déclare « playback », comme une vidéo.
+// Firefox y utilise le moteur de Safari ; un iPad se présente comme un Mac, mais avec un écran tactile.
+(function () {
+	if (!/iPhone|iPad|Macintosh/.test(navigator.userAgent) || navigator.maxTouchPoints < 2) {
+		return;
+	}
+	let silence = null;
+	if (navigator.audioSession) {
+		navigator.audioSession.type = 'playback';
+	} else {
+		// Avant iOS 16.4 : un fichier muet joué en boucle, dès le premier toucher, a le même effet.
+		const wav = new DataView(new ArrayBuffer(44 + 4000));
+		const words = [0x52494646, 0, 0x57415645, 0x666d7420];
+		words.forEach((word, i) => wav.setUint32(i * 4, word));
+		wav.setUint32(4, 36 + 4000, true);
+		wav.setUint32(16, 16, true);
+		wav.setUint16(20, 1, true); // PCM
+		wav.setUint16(22, 1, true); // mono
+		wav.setUint32(24, 8000, true);
+		wav.setUint32(28, 8000, true);
+		wav.setUint16(32, 1, true);
+		wav.setUint16(34, 8, true);
+		wav.setUint32(36, 0x64617461);
+		wav.setUint32(40, 4000, true);
+		new Uint8Array(wav.buffer, 44).fill(128);
+		silence = new Audio(URL.createObjectURL(new Blob([wav.buffer], { type: 'audio/wav' })));
+		silence.loop = true;
+		const play = () => silence.paused && silence.play().catch(() => {});
+		window.addEventListener('touchend', play, { capture: true, passive: true });
+		window.addEventListener('click', play, { capture: true, passive: true });
+	}
+	// En « playback », la musique pourrait continuer une fois Safari quitté : on la met en pause.
+	const Native = window.AudioContext;
+	if (!Native) {
+		return;
+	}
+	window.AudioContext = class extends Native {
+		constructor(options) {
+			super(options);
+			document.addEventListener('visibilitychange', () => {
+				if (document.hidden && silence) {
+					silence.pause();
+				}
+				if (this.state !== 'closed') {
+					(document.hidden ? this.suspend() : this.resume()).catch(() => {});
+				}
+			});
+		}
+	};
+}());
+		</script>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
