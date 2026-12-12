@@ -2,7 +2,7 @@
 <!-- Page du build web et écran de chargement (export_presets.cfg, html/custom_html_shell).
      Le fond est la première image de l'écran titre (splash.jpg, dessinée par tools/render_splash.gd) ;
      le cadre de bois et la police en blocs sont ceux du jeu. tools/build_web.sh copie le tout. -->
-<html lang="fr">
+<html lang="en">
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
@@ -302,11 +302,11 @@ body {
 	</head>
 	<body>
 		<canvas id="canvas">
-			Ton navigateur ne peut pas afficher le jeu.
+			Ton navigateur ne peut pas afficher le jeu. Your browser can't display the game.
 		</canvas>
 
 		<noscript>
-			Le jeu a besoin de JavaScript.
+			Le jeu a besoin de JavaScript. The game needs JavaScript.
 		</noscript>
 
 		<div id="status">
@@ -332,14 +332,30 @@ body {
 			<p id="turn-text">Tourne l'écran à l'horizontale pour jouer.</p>
 		</div>
 		<script>
-if (!/^fr\b/i.test(navigator.language || 'fr')) {
-	document.getElementById('turn-text').textContent = 'Turn your screen sideways to play.';
-}
+// La langue de la page : celle que le jeu a retenue à la dernière partie (SaveManager.apply_language
+// l'écrit dans localStorage), sinon celle du navigateur. Le jeu parle français et anglais.
+window.__dddLang = (function () {
+	let kept = '';
+	try {
+		kept = localStorage.getItem('dedale_de_des_langue') || '';
+	} catch (e) {
+		kept = '';
+	}
+	if (kept === 'fr' || kept === 'en') {
+		return kept;
+	}
+	return /^fr\b/i.test(navigator.language || '') ? 'fr' : 'en';
+}());
+// Le texte de chaque langue, choisi une fois pour toute la page.
+window.__dddSay = (fr, en) => (window.__dddLang === 'fr' ? fr : en);
+document.documentElement.lang = window.__dddLang;
+document.getElementById('turn-text').textContent = __dddSay("Tourne l'écran à l'horizontale pour jouer.", 'Turn your screen sideways to play.');
+document.getElementById('status-progress').setAttribute('aria-label', __dddSay('Chargement', 'Loading'));
 		</script>
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":46945396,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":47081336,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 // Le navigateur a refusé de garder les sauvegardes (quota, erreur de Safari) : le jeu le lit
 // à la sauvegarde suivante (WebSaveBridge.take_save_error) et prévient le joueur.
@@ -364,9 +380,9 @@ window.addEventListener('webglcontextlost', (e) => {
 	const lost = document.createElement('div');
 	lost.id = 'lost';
 	lost.setAttribute('role', 'alert');
-	lost.textContent = /^fr\b/i.test(navigator.language || 'fr')
-		? "L'affichage du jeu s'est interrompu.\nTa partie est sauvegardée.\n\nTouche l'écran pour reprendre."
-		: 'The game display stopped.\nYour game is saved.\n\nTap the screen to go on.';
+	lost.textContent = __dddSay(
+		"L'affichage du jeu s'est interrompu.\nTa partie est sauvegardée.\n\nTouche l'écran pour reprendre.",
+		'The game display stopped.\nYour game is saved.\n\nTap the screen to go on.');
 	document.body.appendChild(lost);
 	const again = () => location.reload();
 	lost.addEventListener('pointerup', again);
@@ -442,7 +458,7 @@ window.addEventListener('webglcontextlost', (e) => {
 		const x = Math.floor(turns) + 0.5 - Math.SQRT1_2 * Math.cos(Math.PI / 4 + angle);
 		const y = 0.5 - Math.SQRT1_2 * Math.sin(Math.PI / 4 + angle);
 		die.style.transform = calm ? `translateX(${shown * 1400}%)` : `translate(${x * 100}%, ${y * 100}%) rotate(${turns * 90}deg)`;
-		write(target < 1 ? `CHARGEMENT ${percent} %` : 'ON LANCE LES DÉS...');
+		write(target < 1 ? __dddSay(`CHARGEMENT ${percent} %`, `LOADING ${percent}%`) : __dddSay('ON LANCE LES DÉS...', 'ROLLING THE DICE...'));
 	}
 
 	function tick() {
@@ -459,7 +475,7 @@ window.addEventListener('webglcontextlost', (e) => {
 		console.error(err);
 		done = true;
 		progress.style.display = 'none';
-		notice.textContent = `Le jeu n'a pas pu démarrer. Recharge la page pour réessayer.\n\n${err instanceof Error ? err.message : err}`;
+		notice.textContent = `${__dddSay("Le jeu n'a pas pu démarrer. Recharge la page pour réessayer.", "The game couldn't start. Reload the page to try again.")}\n\n${err instanceof Error ? err.message : err}`;
 		notice.style.display = 'block';
 	}
 
@@ -544,7 +560,7 @@ window.addEventListener('webglcontextlost', (e) => {
 	});
 	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
 	if (missing.length !== 0) {
-		fail(`Il manque à ton navigateur :\n${missing.join('\n')}`);
+		fail(`${__dddSay('Il manque à ton navigateur\u00a0:', 'Your browser is missing:')}\n${missing.join('\n')}`);
 		return;
 	}
 	tick();
