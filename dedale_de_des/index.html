@@ -242,8 +242,9 @@ body {
 }());
 		</script>
 		<script>
-// Marge avant saturation : sur le web, le moteur ignore les effets de bus (le limiteur du bus Master
-// ne sert qu'à Steam). Tout ce qui va vers la sortie du navigateur passe donc par un compresseur qui
+// Marge avant saturation : sur le web, presque tous les sons sont joués par le navigateur, sans les
+// effets de bus de Godot (son limiteur du bus Master ne les voit pas). Tout ce qui va vers la sortie
+// du navigateur passe donc par un compresseur qui
 // tasse les longs dépassements, puis par une courbe qui reste droite jusqu'à −3 dB et arrondit le
 // reste sous −0,3 dB, au lieu de l'écrêter sèchement. Le compresseur monte le niveau de lui-même
 // (+0,57 dB avec ces réglages) : le gain d'entrée de la courbe le reprend, pour sonner comme Steam.
@@ -294,6 +295,18 @@ body {
 		}
 		return disconnect.apply(this, arguments);
 	};
+	// Le contexte audio de Godot : sur le web, le navigateur lit les musiques lui-même
+	// (Audio.WEB_MUSIC_JS) dans ce contexte, pour passer par le même limiteur et suivre les mêmes
+	// règles (reprise au premier toucher, arrêt en arrière-plan sur iPad).
+	const Context = window.AudioContext;
+	if (Context) {
+		window.AudioContext = class extends Context {
+			constructor(options) {
+				super(options);
+				window.dddAudioContext = this;
+			}
+		};
+	}
 }());
 		</script>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
@@ -355,7 +368,7 @@ document.getElementById('status-progress').setAttribute('aria-label', __dddSay('
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":47081336,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":47088000,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 // Le navigateur a refusé de garder les sauvegardes (quota, erreur de Safari) : le jeu le lit
 // à la sauvegarde suivante (WebSaveBridge.take_save_error) et prévient le joueur.
