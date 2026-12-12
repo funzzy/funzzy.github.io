@@ -159,6 +159,34 @@ body {
 	text-align: center;
 	white-space: pre-line;
 }
+
+/* Une tablette tenue debout : le jeu se joue à l'horizontale, on le dit par-dessus. */
+#turn {
+	display: none;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+	#turn {
+		display: flex;
+		position: fixed;
+		inset: 0;
+		z-index: 10;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 1.4rem;
+		padding: 2rem;
+		background-color: #0f0d0b;
+		color: #f5f2ea;
+		font: 1.25rem/1.4 sans-serif;
+		text-align: center;
+	}
+}
+
+#turn svg {
+	width: 6rem;
+	height: 6rem;
+}
 		</style>
 		<script>
 // Le son sur iPhone et iPad. En mode silencieux (la cloche barrée du centre de contrôle), ils coupent
@@ -241,9 +269,22 @@ body {
 			<div id="status-notice"></div>
 		</div>
 
+		<div id="turn" role="alert">
+			<svg viewBox="0 0 24 24" fill="none" stroke="#e8b84a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<rect x="7" y="2.5" width="10" height="16" rx="1.6"/>
+				<path d="M3.5 14.5a9 9 0 0 0 7 7.2M8.6 21.9l2-0.3-0.6-1.9"/>
+			</svg>
+			<p id="turn-text">Tourne l'écran à l'horizontale pour jouer.</p>
+		</div>
+		<script>
+if (!/^fr\b/i.test(navigator.language || 'fr')) {
+	document.getElementById('turn-text').textContent = 'Turn your screen sideways to play.';
+}
+		</script>
+
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":46582460,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":46593972,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 // Le navigateur a refusé de garder les sauvegardes (quota, erreur de Safari) : le jeu le lit
 // à la sauvegarde suivante (WebSaveBridge.take_save_error) et prévient le joueur.
