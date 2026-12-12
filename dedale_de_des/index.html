@@ -241,6 +241,61 @@ body {
 	};
 }());
 		</script>
+		<script>
+// Marge avant saturation : sur le web, le moteur ignore les effets de bus (le limiteur du bus Master
+// ne sert qu'à Steam). Tout ce qui va vers la sortie du navigateur passe donc par un compresseur qui
+// tasse les longs dépassements, puis par une courbe qui reste droite jusqu'à −3 dB et arrondit le
+// reste sous −0,3 dB, au lieu de l'écrêter sèchement. Le compresseur monte le niveau de lui-même
+// (+0,57 dB avec ces réglages) : le gain d'entrée de la courbe le reprend, pour sonner comme Steam.
+(function () {
+	if (!window.AudioNode || !window.AudioDestinationNode || !window.WaveShaperNode) {
+		return;
+	}
+	const connect = AudioNode.prototype.connect;
+	const disconnect = AudioNode.prototype.disconnect;
+	const RANGE = 4; // la courbe couvre ±4 (+12 dB) : au-delà, elle est plate
+	const KNEE = Math.pow(10, -3 / 20);
+	const CEILING = Math.pow(10, -0.3 / 20);
+	const curve = new Float32Array(8193);
+	for (let i = 0; i < curve.length; i++) {
+		const x = (i / (curve.length - 1) * 2 - 1) * RANGE;
+		const over = Math.abs(x) - KNEE;
+		curve[i] = over <= 0 ? x : Math.sign(x) * (KNEE + (CEILING - KNEE) * Math.tanh(over / (CEILING - KNEE)));
+	}
+	const limiters = new WeakMap();
+	function limiter(destination) {
+		let input = limiters.get(destination);
+		if (!input) {
+			const ctx = destination.context;
+			input = ctx.createDynamicsCompressor();
+			input.threshold.value = -1;
+			input.knee.value = 0;
+			input.ratio.value = 20;
+			input.attack.value = 0.002;
+			input.release.value = 0.12;
+			const level = ctx.createGain();
+			level.gain.value = Math.pow(10, -0.57 / 20) / RANGE;
+			const shaper = ctx.createWaveShaper();
+			shaper.curve = curve;
+			connect.call(input, level);
+			connect.call(level, shaper);
+			connect.call(shaper, destination);
+			limiters.set(destination, input);
+			(window.dodLimiters = window.dodLimiters || []).push(input);
+		}
+		return input;
+	}
+	AudioNode.prototype.connect = function (target, ...rest) {
+		return connect.call(this, target instanceof AudioDestinationNode ? limiter(target) : target, ...rest);
+	};
+	AudioNode.prototype.disconnect = function (target, ...rest) {
+		if (target instanceof AudioDestinationNode) {
+			return disconnect.call(this, limiter(target), ...rest);
+		}
+		return disconnect.apply(this, arguments);
+	};
+}());
+		</script>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
@@ -284,7 +339,7 @@ if (!/^fr\b/i.test(navigator.language || 'fr')) {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":46593972,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":46945396,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 // Le navigateur a refusé de garder les sauvegardes (quota, erreur de Safari) : le jeu le lit
 // à la sauvegarde suivante (WebSaveBridge.take_save_error) et prévient le joueur.
