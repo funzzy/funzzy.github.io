@@ -7,6 +7,15 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<title>Dice of Daedalus</title>
+		<!-- Ajouté à l'écran d'accueil (iPad, iPhone), le jeu s'ouvre seul, sans les barres de Safari,
+		     et garde ses parties à part : Safari ne les efface plus après sept jours sans visite.
+		     manifest.webmanifest est copié à côté par tools/build_web.sh. -->
+		<link rel="manifest" href="manifest.webmanifest">
+		<meta name="mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-title" content="Dice of Daedalus">
+		<meta name="apple-mobile-web-app-status-bar-style" content="black">
+		<meta name="theme-color" content="#000000">
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -116,6 +125,23 @@ body {
 	background: url("dedale_blocs.png") calc(var(--l) * var(--s)) calc(var(--t) * var(--s)) / calc(var(--w) * var(--s)) auto;
 }
 
+/* L'affichage 3D s'est perdu : on le dit, et un toucher recharge la page. */
+#lost {
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 2rem;
+	background-color: #0f0d0b;
+	color: #f5f2ea;
+	font: 1.25rem/1.4 sans-serif;
+	text-align: center;
+	white-space: pre-line;
+	cursor: pointer;
+}
+
 #status-notice {
 	display: none;
 	position: absolute;
@@ -217,9 +243,57 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":45821700,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":46582460,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
+// Le navigateur a refusé de garder les sauvegardes (quota, erreur de Safari) : le jeu le lit
+// à la sauvegarde suivante (WebSaveBridge.take_save_error) et prévient le joueur.
+GODOT_CONFIG.onPrintError = function (...args) {
+	if (String(args[0]).includes('Failed to save IDB file system')) {
+		window.__dddSaveError = String(args[0]);
+	}
+	console.error(...args);
+};
 const engine = new Engine(GODOT_CONFIG);
+
+// Le navigateur peut retirer l'affichage 3D (iPad revenu de l'arrière-plan, mémoire pleine). Godot
+// montrerait une alerte en anglais et resterait figé : on le dit dans la langue du navigateur, puis
+// un toucher recharge la page. Écouté sur la fenêtre, avant le canevas où Godot écoute aussi, pour
+// passer avant son alerte (tools/web/banc_sauvegardes.mjs le vérifie).
+window.addEventListener('webglcontextlost', (e) => {
+	e.preventDefault();
+	e.stopImmediatePropagation();
+	if (document.getElementById('lost')) {
+		return;
+	}
+	const lost = document.createElement('div');
+	lost.id = 'lost';
+	lost.setAttribute('role', 'alert');
+	lost.textContent = /^fr\b/i.test(navigator.language || 'fr')
+		? "L'affichage du jeu s'est interrompu.\nTa partie est sauvegardée.\n\nTouche l'écran pour reprendre."
+		: 'The game display stopped.\nYour game is saved.\n\nTap the screen to go on.';
+	document.body.appendChild(lost);
+	const again = () => location.reload();
+	lost.addEventListener('pointerup', again);
+	window.addEventListener('keydown', again, true);
+}, true);
+
+// Les parties vivent dans le stockage du navigateur, qu'il peut vider quand le disque manque
+// (scenes/save/save_manager.gd rappelle aussi d'exporter). Au premier geste du joueur, on lui
+// demande de les garder : Chrome décide seul, Firefox pose la question.
+(function () {
+	if (!navigator.storage || !navigator.storage.persist) {
+		return;
+	}
+	const ask = () => {
+		window.removeEventListener('pointerdown', ask, true);
+		window.removeEventListener('keydown', ask, true);
+		navigator.storage.persist().then((kept) => {
+			window.__dddPersisted = kept;
+		}).catch(() => {});
+	};
+	window.addEventListener('pointerdown', ask, true);
+	window.addEventListener('keydown', ask, true);
+}());
 
 (function () {
 	const status = document.getElementById('status');
@@ -293,17 +367,96 @@ const engine = new Engine(GODOT_CONFIG);
 		notice.style.display = 'block';
 	}
 
+	// --- un seul onglet joue à la fois (scenes/save/web_save_bridge.gd). Le jeu lit ses
+	// sauvegardes une seule fois, au démarrage : un second onglet en garderait une copie
+	// ancienne, puis l'écrirait par-dessus. Le verrou est donc pris avant de lancer le jeu.
+	function takeLock() {
+		const st = { state: 'pending', page: true };
+		window.__dddLock = st;
+		let ready;
+		const decided = new Promise((resolve) => {
+			ready = resolve;
+		});
+		const decide = (state) => {
+			if (st.state === 'pending') {
+				st.state = state;
+			}
+			ready();
+		};
+		// Sans Web Locks (Safari d'avant 15.4) : chaque onglet annonce sa demande, celui qui
+		// joue répond. Sans réponse après 300 ms, l'onglet prend la main.
+		const talk = () => {
+			if (typeof BroadcastChannel === 'undefined') {
+				decide('owner');
+				return;
+			}
+			const id = `${Date.now()}-${Math.random()}`;
+			const t = Date.now();
+			const ch = new BroadcastChannel('dedale_de_des_verrou');
+			ch.onmessage = (e) => {
+				const m = e.data || {};
+				if (m.id === id) {
+					return;
+				}
+				if (m.type === 'hello') {
+					if (st.state === 'owner') {
+						ch.postMessage({ type: 'taken', to: m.id });
+					} else if (st.state === 'pending') {
+						if (m.t < t || (m.t === t && m.id < id)) {
+							decide('blocked');
+						} else {
+							ch.postMessage({ type: 'taken', to: m.id });
+						}
+					}
+				} else if (m.type === 'taken' && m.to === id) {
+					decide('blocked');
+				} else if (m.type === 'owner' && st.state === 'owner') {
+					// Un autre onglet a pris la main pendant que celui-ci dormait : il n'écrit plus rien.
+					st.state = 'lost';
+				}
+			};
+			ch.postMessage({ type: 'hello', id, t });
+			setTimeout(() => {
+				if (st.state === 'pending') {
+					st.state = 'owner';
+					ch.postMessage({ type: 'owner', id });
+				}
+				ready();
+			}, 300);
+		};
+		if (navigator.locks && navigator.locks.request) {
+			// Le navigateur garde ce verrou tant que la page est ouverte, même endormie.
+			navigator.locks.request('dedale_de_des', { ifAvailable: true }, (lock) => {
+				decide(lock ? 'owner' : 'blocked');
+				return lock ? new Promise(() => {}) : null;
+			}).catch(() => {
+				if (st.state === 'pending') {
+					talk();
+				}
+			});
+		} else {
+			talk();
+		}
+		return decided;
+	}
+	// Page rendue par le cache du navigateur (retour arrière) : sa copie des sauvegardes peut
+	// être ancienne, et son verrou perdu. On la recharge.
+	window.addEventListener('pageshow', (e) => {
+		if (e.persisted) {
+			location.reload();
+		}
+	});
 	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
 	if (missing.length !== 0) {
 		fail(`Il manque à ton navigateur :\n${missing.join('\n')}`);
 		return;
 	}
 	tick();
-	engine.startGame({
+	takeLock().then(() => engine.startGame({
 		onProgress: (current, total) => {
 			target = total > 0 ? Math.min(current / total, 1) : 0;
 		},
-	}).then(() => {
+	})).then(() => {
 		done = true;
 		// Quelques images plus tard, l'écran titre est affiché dessous : on s'efface.
 		let frames = 6;
